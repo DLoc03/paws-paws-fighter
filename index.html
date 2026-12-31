@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paws Paws Fighter</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="shell">
+  <section class="stage-wrap">
+    <canvas id="game" width="960" height="540" aria-label="Sân đấu Paws Paws Fighter"></canvas>
+
+    <div id="menu" class="overlay">
+      <div class="panel">
+        <p class="kicker">GAME ĐỐI KHÁNG MEME VẬT LÝ</p>
+        <h1>PAWS PAWS<br>FIGHTER</h1>
+        <p class="sub">Mèo OIA biến dạng từ ảnh gốc đấu Shiba cầm gậy. Đủ năng lượng mới tung tuyệt chiêu.</p>
+
+        <div class="char-row" role="group" aria-label="Chọn nhân vật của bạn">
+          <button class="char-card selected" data-char="oia" type="button">
+            <strong>MÈO OIA</strong><span>Nhanh · tát · húc đầu · xoay vòng kêu OIA</span>
+          </button>
+          <button class="char-card" data-char="shiba" type="button">
+            <strong>SHIBA</strong><span>Gậy tầm rộng · bổ nảy sàn · biến hình cơ bắp</span>
+          </button>
+        </div>
+
+        <label class="difficulty">Độ khó đánh máy
+          <select id="difficulty">
+            <option value="easy">Dễ</option>
+            <option value="normal" selected>Thường</option>
+            <option value="hard">Khó</option>
+          </select>
+        </label>
+
+        <div class="mode-row">
+          <button id="mode-cpu" class="mode primary" type="button">ĐÁNH MÁY</button>
+          <button id="mode-training" class="mode" type="button">LUYỆN TẬP</button>
+          <button class="mode" type="button" disabled title="Lát online sau khi chuyển động đạt">2P ONLINE · SẮP CÓ</button>
+        </div>
+        <p class="controls">A/D di chuyển · W nhảy · S cúi · J đánh thường · K đánh mạnh · L đỡ · U tuyệt chiêu khi đầy năng lượng</p>
+      </div>
+    </div>
+
+    <div id="training-panel" class="training hidden">
+      <strong>Luyện tập</strong>
+      <label>Đối thủ
+        <select id="dummy-behavior">
+          <option value="stand" selected>Đứng yên</option>
+          <option value="block">Đỡ đòn</option>
+          <option value="fight">Đánh lại (dễ)</option>
+        </select>
+      </label>
+      <label><input id="lock-hp" type="checkbox" checked> Khóa máu</label>
+      <label><input id="lock-energy" type="checkbox"> Khóa đầy năng lượng</label>
+      <label><input id="show-hitbox" type="checkbox"> Hiện hitbox</label>
+    </div>
+
+    <div id="result" class="overlay hidden">
+      <div class="panel small">
+        <h2 id="result-title">K.O.!</h2>
+        <p id="result-sub"></p>
+        <div class="mode-row">
+          <button id="rematch" class="mode primary" type="button">ĐÁNH LẠI</button>
+          <button id="back-menu" class="mode" type="button">VỀ MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="corner-actions">
+      <button id="pause-btn" type="button" title="Tạm dừng (P)">⏸</button>
+      <button id="sound-btn" type="button" title="Âm thanh (M)">🔊</button>
+      <button id="menu-btn" type="button" title="Về menu">☰</button>
+    </div>
+
+    <div class="touch" aria-hidden="false">
+      <div class="touch-left">
+        <button data-key="left" type="button">◀</button>
+        <button data-key="right" type="button">▶</button>
+        <button data-key="jump" type="button">⬆</button>
+        <button data-key="crouch" type="button">⬇</button>
+      </div>
+      <div class="touch-right">
+        <button data-key="light" type="button">J</button>
+        <button data-key="heavy" type="button">K</button>
+        <button data-key="block" type="button">L</button>
+        <button data-key="special" type="button">U</button>
+      </div>
+    </div>
+  </section>
+  <p class="hint">Lát 1 local: Đánh máy + Luyện tập. 2P online gắn sau trên cùng lõi mô phỏng khi chuyển động đã đạt.</p>
+</main>
+<script src="src/assets.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>
