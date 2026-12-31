@@ -54,20 +54,26 @@ for (const [name, src] of Object.entries(window.PAWS_ASSETS || {})) {
 const CHARACTERS = {
   oia: {
     name: "MÈO OIA", nativeFacing: 1, height: 172, speed: 335, jump: 860,
-    light: { dur: .32, from: .07, to: .20, range: 108, dmg: 5, knockX: 300, knockY: -120, stun: .30, label: "TÁT MÈO!" },
-    heavy: { dur: .54, from: .18, to: .34, range: 128, dmg: 10, knockX: 560, knockY: -300, stun: .45, lunge: 460, label: "HÚC ĐẦU!" },
+    light: { kind: "light", dur: .32, recover: .16, from: .07, to: .20, range: 108, dmg: 5, knockX: 300, knockY: -120, stun: .30, label: "TÁT MÈO!" },
+    heavy: { kind: "heavy", dur: .54, recover: .26, from: .18, to: .34, range: 128, dmg: 10, knockX: 560, knockY: -300, stun: .45, lunge: 460, label: "HÚC ĐẦU!" },
+    airLight: { kind: "airLight", dur: .34, recover: .10, from: .06, to: .20, range: 112, dmg: 5, knockX: 340, knockY: -170, stun: .30, diveX: 310, diveY: 40, label: "TÁT TRÊN KHÔNG!" },
+    airHeavy: { kind: "airHeavy", dur: .50, recover: .18, from: .14, to: .32, range: 122, dmg: 9, knockX: 540, knockY: -230, stun: .42, diveX: 440, diveY: 540, label: "HÚC LAO XUỐNG!" },
     specialLabel: "OIA OIA OIA!!!"
   },
   shiba: {
     name: "SHIBA", nativeFacing: -1, height: 160, speed: 285, jump: 800,
-    light: { dur: .44, from: .14, to: .29, range: 154, dmg: 6, knockX: 360, knockY: -90, stun: .34, label: "VUNG GẬY!" },
-    heavy: { dur: .64, from: .27, to: .43, range: 142, dmg: 12, knockX: 210, knockY: -660, stun: .52, label: "BỔ GẬY!" },
+    light: { kind: "light", dur: .44, recover: .20, from: .14, to: .29, range: 154, dmg: 6, knockX: 360, knockY: -90, stun: .34, label: "VUNG GẬY!" },
+    heavy: { kind: "heavy", dur: .64, recover: .30, from: .27, to: .43, range: 142, dmg: 12, knockX: 210, knockY: -660, stun: .52, label: "BỔ GẬY!" },
+    airLight: { kind: "airLight", dur: .40, recover: .12, from: .10, to: .26, range: 152, dmg: 6, knockX: 390, knockY: -130, stun: .32, diveX: 240, diveY: 60, label: "VUNG GẬY TRÊN KHÔNG!" },
+    airHeavy: { kind: "airHeavy", dur: .56, recover: .20, from: .20, to: .38, range: 140, dmg: 11, knockX: 250, knockY: -640, stun: .50, diveX: 300, diveY: 640, label: "BỔ GẬY TỪ TRÊN TRỜI!" },
     specialLabel: "BIẾN HÌNH CƠ BẮP!"
   }
 };
 const BUFF = {
-  light: { dur: .38, from: .10, to: .24, range: 172, dmg: 9, knockX: 520, knockY: -180, stun: .40, label: "ĐẤM CƠ BẮP!" },
-  heavy: { dur: .58, from: .20, to: .38, range: 184, dmg: 15, knockX: 760, knockY: -380, stun: .55, lunge: 300, label: "ĐẤM TRỜI GIÁNG!" }
+  light: { kind: "light", dur: .38, recover: .18, from: .10, to: .24, range: 172, dmg: 9, knockX: 520, knockY: -180, stun: .40, label: "ĐẤM CƠ BẮP!" },
+  heavy: { kind: "heavy", dur: .58, recover: .28, from: .20, to: .38, range: 184, dmg: 15, knockX: 760, knockY: -380, stun: .55, lunge: 300, label: "ĐẤM TRỜI GIÁNG!" },
+  airLight: { kind: "airLight", dur: .38, recover: .12, from: .08, to: .24, range: 176, dmg: 9, knockX: 560, knockY: -200, stun: .38, diveX: 300, diveY: 80, label: "ĐẤM TRÊN KHÔNG!" },
+  airHeavy: { kind: "airHeavy", dur: .54, recover: .20, from: .18, to: .36, range: 182, dmg: 14, knockX: 720, knockY: -420, stun: .52, diveX: 380, diveY: 600, label: "ĐẤM SẤM SÉT!" }
 };
 const DIFFICULTY = {
   easy:   { label: "DỄ",   react: .46, aggression: .38, block: .12, special: .55 },
@@ -121,6 +127,8 @@ function makeFighter(char, x, isPlayer) {
     char, x, y: GROUND, vx: 0, vy: 0, facing: isPlayer ? 1 : -1,
     hp: 100, energy: 0, isPlayer,
     attack: null, hurtT: 0, blocking: false, crouching: false,
+    recoverT: 0, combo: 0, comboT: 0, knockdownT: 0, invulnT: 0,
+    airAttackUsed: false, landSquashT: 0, lastHitKind: "",
     spinT: 0, spinAngle: 0, spinHitT: 0, oiaT: 0,
     buffT: 0, transformT: 0, walkT: 0, victoryT: 0,
     prev: emptyInput(), ai: { t: 0, input: emptyInput() }
@@ -217,6 +225,11 @@ function startAttack(f, type) {
   f.attack = { type, t: 0, hasHit: false };
   const def = attackDef(f);
   if (def.lunge && f.y >= GROUND - 1) f.vx = f.facing * def.lunge;
+  if (type === "airLight" || type === "airHeavy") {
+    f.airAttackUsed = true;              // one air attack per jump
+    f.vx = f.facing * (def.diveX || 260);
+    f.vy = Math.max(f.vy, def.diveY || 0);
+  }
   addFloater(f.x, f.y - 205, def.label, f.char === "oia" ? "#ffd166" : "#ffb703");
   sfx("swing");
 }
@@ -239,25 +252,43 @@ function startSpecial(f, foe) {
 }
 
 function applyHit(attacker, defender, def) {
+  // Knocked down / waking up: fully invulnerable, spam whiffs through.
+  if (defender.knockdownT > 0 || defender.invulnT > 0) return false;
   const blocked = defender.blocking && defender.y >= GROUND - 1 && defender.hurtT <= 0;
-  const dmg = blocked ? 1 : def.dmg;
+  // Anti-spam: every extra hit in the same chain deals less damage, stuns
+  // for less time and knocks the defender farther away, while the attacker
+  // is pushed back — so mashing light attack opens a gap the defender can
+  // block, jump or counter through instead of being stun-locked to death.
+  const combo = blocked ? 0 : (defender.comboT > 0 ? defender.combo : 0);
+  const dmgScale = Math.max(.35, 1 - combo * .13);
+  const dmg = blocked ? 1 : Math.max(1, Math.round(def.dmg * dmgScale));
   defender.hp = clamp(defender.hp - dmg, 0, 100);
-  attacker.energy = clamp(attacker.energy + (blocked ? 5 : 13), 0, 100);
-  defender.energy = clamp(defender.energy + (blocked ? 8 : 10), 0, 100);
-  defender.vx = attacker.facing * def.knockX * (blocked ? .45 : 1);
+  attacker.energy = clamp(attacker.energy + (blocked ? 4 : Math.max(4, 13 - combo * 2)), 0, 100);
+  defender.energy = clamp(defender.energy + (blocked ? 9 : 10), 0, 100);
+  defender.vx = attacker.facing * def.knockX * (blocked ? .5 : 1 + combo * .20);
+  if (attacker.y >= GROUND - 1) {
+    attacker.vx -= attacker.facing * (blocked ? 190 : 95 + combo * 60);
+  }
   if (!blocked) {
+    defender.combo = combo + 1;
+    defender.comboT = 1.0;
+    defender.lastHitKind = def.kind || "";
     defender.vy = def.knockY;
-    defender.hurtT = def.stun;
+    defender.hurtT = Math.max(.13, def.stun * (1 - combo * .17));
     defender.attack = null;
+    defender.recoverT = Math.max(defender.recoverT, .08);
     if (defender.spinT > 0 && def.dmg >= 10) defender.spinT = 0;
   }
   const hx = defender.x - attacker.facing * 35, hy = defender.y - 115;
   burst(hx, hy, blocked ? "#a8dadc" : "#ffd166", blocked ? 8 : 16);
-  addFloater(defender.x, defender.y - 195, blocked ? "ĐỠ! -1" : "-" + dmg, blocked ? "#a8dadc" : "#ff5964");
+  addFloater(defender.x, defender.y - 195,
+    blocked ? "ĐỠ! -1" : "-" + dmg + (combo >= 2 ? "  COMBO x" + (combo + 1) : ""),
+    blocked ? "#a8dadc" : "#ff5964");
   hitstop = blocked ? .025 : .055;
   shake = Math.max(shake, blocked ? 3 : 6);
   sfx(blocked ? "block" : "hit");
   checkEnd();
+  return true;
 }
 
 function checkEnd() {
@@ -295,6 +326,10 @@ function cpuInput(f, foe, dt, level) {
       input.special = true;
     } else if (foeAttacking && Math.random() < cfg.block) {
       input.block = true;
+    } else if (foe.knockdownT > 0) {
+      if (Math.random() < .6) input[away] = true;   // back off, no corpse-beating
+    } else if (f.y < GROUND - 30 && !f.airAttackUsed && dist < 300 && Math.random() < cfg.aggression) {
+      if (Math.random() < .6) input.light = true; else input.heavy = true;
     } else if (dist > 150) {
       input[toward] = true;
       if (Math.random() < .14) input.jump = true;
@@ -327,12 +362,28 @@ function updateFighter(f, foe, input, dt) {
   f.prev = { ...input };
 
   f.hurtT = Math.max(0, f.hurtT - dt);
+  f.recoverT = Math.max(0, f.recoverT - dt);
+  f.invulnT = Math.max(0, f.invulnT - dt);
+  f.landSquashT = Math.max(0, f.landSquashT - dt);
+  if (f.comboT > 0) {
+    f.comboT -= dt;
+    if (f.comboT <= 0) f.combo = 0;
+  }
+  if (f.knockdownT > 0) {
+    f.knockdownT -= dt;
+    // Roll away while down to choose where to get up.
+    if (pressed.left || pressed.right) {
+      f.vx = (pressed.right ? 1 : -1) * 380;
+      f.knockdownT = Math.min(f.knockdownT, .32);
+    }
+    if (f.knockdownT <= 0) { f.knockdownT = 0; f.combo = 0; f.comboT = 0; }
+  }
   f.transformT = Math.max(0, f.transformT - dt);
   if (f.buffT > 0) {
     f.buffT -= dt;
     if (f.buffT <= 0) { f.buffT = 0; addFloater(f.x, f.y - 220, "XẸP LẠI...", "#d9ccff"); }
   }
-  const busy = f.hurtT > 0 || f.transformT > 0 || over;
+  const busy = f.hurtT > 0 || f.transformT > 0 || f.knockdownT > 0 || over;
   const grounded = f.y >= GROUND - 1;
 
   if (!busy && !f.attack && f.spinT <= 0) {
@@ -344,26 +395,17 @@ function updateFighter(f, foe, input, dt) {
 
   if (!busy && f.spinT <= 0) {
     if (pressed.special) startSpecial(f, foe);
-    else if (!f.attack && !f.blocking && !f.crouching) {
-      if (pressed.light) startAttack(f, "light");
-      else if (pressed.heavy) startAttack(f, "heavy");
+    else if (!f.attack && !f.blocking && !f.crouching && f.recoverT <= 0) {
+      if (grounded) {
+        if (pressed.light) startAttack(f, "light");
+        else if (pressed.heavy) startAttack(f, "heavy");
+      } else if (!f.airAttackUsed) {
+        if (pressed.light) startAttack(f, "airLight");
+        else if (pressed.heavy) startAttack(f, "airHeavy");
+      }
     }
   }
 
-  if (f.transformT > 0) {
-    // Expanding rings while Shiba transforms (drawn, not baked into sprite).
-    const p = 1 - f.transformT / .55;
-    ctx.save();
-    ctx.translate(f.x, f.y - 105);
-    for (let i = 0; i < 3; i++) {
-      const rp = clamp(p * 1.3 - i * .16, 0, 1);
-      if (rp <= 0) continue;
-      ctx.strokeStyle = "rgba(255,183,3," + (0.85 * (1 - rp * .55)) + ")";
-      ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.ellipse(0, 0, 42 + rp * 96, 30 + rp * 74, 0, 0, Math.PI * 2); ctx.stroke();
-    }
-    ctx.restore();
-  }
   if (f.spinT > 0) {
     f.spinT -= dt;
     f.spinAngle += dt * 19;
@@ -380,7 +422,7 @@ function updateFighter(f, foe, input, dt) {
     const spinRect = { x: f.x - 78, y: f.y - 165, w: 156, h: 165 };
     if (f.spinHitT <= 0 && overlaps(spinRect, bodyRect(foe)) && foe.transformT <= 0) {
       f.spinHitT = .38;
-      applyHit(f, foe, { dmg: 4, knockX: 430, knockY: -330, stun: .34 });
+      applyHit(f, foe, { kind: "special", dmg: 4, knockX: 430, knockY: -330, stun: .34 });
     }
     if (f.spinT <= 0) { f.hurtT = Math.max(f.hurtT, .45); addFloater(f.x, f.y - 205, "CHÓNG MẶT...", "#d9ccff"); }
   } else if (!busy && !f.blocking && !f.crouching && !f.attack) {
@@ -401,14 +443,36 @@ function updateFighter(f, foe, input, dt) {
       f.attack.hasHit = true;
       applyHit(f, foe, def);
     }
-    if (f.attack.t >= def.dur) f.attack = null;
+    if (f.attack.t >= def.dur) {
+      f.recoverT = def.recover || .14;
+      f.attack = null;
+    }
   }
 
+  const wasAirborne = f.y < GROUND - 1;
+  const fallSpeed = f.vy;
   f.vy += GRAVITY * dt;
   f.x += f.vx * dt;
   f.y += f.vy * dt;
   if (f.y >= GROUND) {
-    if (f.vy > 520) burst(f.x, GROUND, "#ffe9bd", 10); // landing thud / bonk bounce dust
+    if (wasAirborne) {
+      f.airAttackUsed = false;
+      f.landSquashT = .16;
+      if (fallSpeed > 520) burst(f.x, GROUND, "#ffe9bd", 10);
+      // Hard fall after a heavy / long combo: knocked down, invulnerable
+      // while down and briefly while getting up, free to roll away.
+      const hardHit = ["heavy", "airHeavy", "special"].includes(f.lastHitKind) || f.combo >= 4;
+      if (f.comboT > 0 && hardHit && fallSpeed > 260 && f.knockdownT <= 0 && !over) {
+        f.knockdownT = .85;
+        f.invulnT = 1.25;
+        f.hurtT = 0;
+        f.attack = null;
+        f.vx *= .35;
+        addFloater(f.x, f.y - 150, "NGÃ RỒI!", "#d9ccff");
+        burst(f.x, GROUND - 6, "#ffe9bd", 18);
+        shake = Math.max(shake, 5);
+      }
+    }
     f.y = GROUND; f.vy = 0;
     if (f.hurtT <= 0 && !f.attack && f.spinT <= 0) f.vx *= Math.pow(.001, dt);
   }
@@ -618,14 +682,17 @@ function spriteFor(f) {
   if (f.char === "oia") return { img: stickerImages.oia || images.oia, native: 1 };
   const buff = f.buffT > 0;
   let name = "shibaIdle";
-  if (f.transformT > 0) name = "shibaTransform";
-  else if (over && winner === f) name = "shibaVictory";
+  if (f.transformT > 0 || buff) name = "shibaTransform";
+  if (over && winner === f) name = "shibaVictory";
+  else if (f.knockdownT > 0) name = buff ? "shibaTransform" : "shibaHurt";
   else if (f.hurtT > 0) name = buff ? "shibaTransform" : "shibaHurt";
-  else if (f.attack) name = buff ? "shibaBuffPunch" : (f.attack.type === "light" ? "shibaSwing" : "shibaBonk");
+  else if (f.attack) {
+    name = buff ? "shibaBuffPunch"
+      : (f.attack.type === "light" || f.attack.type === "airLight") ? "shibaSwing" : "shibaBonk";
+  }
   else if (f.blocking || f.crouching) name = buff ? "shibaTransform" : "shibaBlock";
   else if (f.y < GROUND - 4) name = buff ? "shibaTransform" : "shibaJump";
   else if (Math.abs(f.vx) > 35) name = buff ? "shibaTransform" : "shibaForward";
-  else if (buff) name = "shibaTransform";
   return { img: stickerImages[name] || images[name], native: buff || f.transformT > 0 ? 1 : -1 };
 }
 
@@ -643,29 +710,78 @@ function drawFighter(f, t) {
   let sx = 1, sy = 1, rot = 0, bob = 0;
   const grounded = f.y >= GROUND - 1;
 
+  const falling = !grounded && f.vy > 170;
   if (f.char === "oia") {
-    // The whole moveset is deformation of the original photo.
+    // One original photo, a different silhouette per state via deformation.
     if (f.spinT > 0) { rot = f.spinAngle; sx = sy = 1 + Math.sin(t * 24) * .07; h = 196; }
+    else if (f.knockdownT > 0) { rot = f.facing * 1.32; sx = 1.06; sy = .9; bob = -16; }
     else if (f.hurtT > 0) { rot = Math.sin(t * 34) * .38; sx = .86; sy = 1.14; }
-    else if (f.blocking) { sx = 1.34; sy = .56; }
-    else if (f.crouching) { sx = 1.26; sy = .68; }
+    else if (f.blocking) { sx = 1.36; sy = .54; }
+    else if (f.crouching) { sx = 1.28; sy = .66; }
     else if (f.attack) {
       const p = f.attack.t / attackDef(f).dur;
       const stretch = Math.sin(Math.min(1, p) * Math.PI);
-      if (f.attack.type === "light") { sx = 1 + stretch * .42; sy = 1 - stretch * .16; rot = f.facing * -.16 * stretch; }
-      else { sx = 1 + stretch * .55; sy = 1 - stretch * .22; rot = f.facing * .12 * stretch; }
+      if (f.attack.type === "light") { sx = 1 + stretch * .44; sy = 1 - stretch * .17; rot = f.facing * -.18 * stretch; }
+      else if (f.attack.type === "heavy") { sx = 1 + stretch * .58; sy = 1 - stretch * .24; rot = f.facing * .14 * stretch; }
+      else if (f.attack.type === "airLight") { sx = 1 + stretch * .4; sy = 1 - stretch * .12; rot = f.facing * -.42 * stretch; }
+      else { sx = 1 + stretch * .5; sy = 1 - stretch * .18; rot = f.facing * .58 * stretch; } // airHeavy dive
     }
-    else if (!grounded) { sx = .84; sy = 1.18; rot = clamp(f.vx / 1600, -.3, .3); }
-    else if (Math.abs(f.vx) > 35) { rot = f.facing * .13; sx = 1.08; sy = .94 + Math.sin(f.walkT * 18) * .05; bob = Math.abs(Math.sin(f.walkT * 18)) * -6; }
-    else { sy = 1 + Math.sin(t * 3.2 + (f.isPlayer ? 0 : 2)) * .035; sx = 2 - sy; }
+    else if (f.landSquashT > 0) { sx = 1.32; sy = .64; }
+    else if (falling) { sx = 1.18; sy = .82; rot = f.facing * .2; }
+    else if (!grounded) { sx = .82; sy = 1.22; rot = clamp(f.vx / 1500, -.32, .32); }
+    else if (Math.abs(f.vx) > 35) {
+      const waddle = Math.sin(f.walkT * 17);
+      rot = f.facing * .07 + waddle * .13;
+      sx = 1.06 + waddle * .05; sy = .95 - Math.abs(waddle) * .05;
+      bob = Math.abs(Math.sin(f.walkT * 17)) * -8;
+    }
+    else { sy = 1 + Math.sin(t * 3.2 + (f.isPlayer ? 0 : 2)) * .04; sx = 2 - sy; rot = Math.sin(t * 1.6) * .025; }
     if (over && winner === f) bob = -Math.abs(Math.sin(t * 7)) * 34;
+  } else if (buff) {
+    // Buff Cheems is a different character, not a bigger toy: flexing idle,
+    // stomping walk, pancake block, twisting hurt, lying knockdown.
+    if (f.transformT > 0) { const p = 1 - f.transformT / .55; sx = sy = .78 + p * .4; rot = Math.sin(p * Math.PI) * .12; }
+    else if (f.knockdownT > 0) { rot = f.facing * 1.3; sx = 1.05; sy = .92; bob = -20; }
+    else if (f.hurtT > 0) { rot = Math.sin(t * 30) * .2; sx = .9; sy = 1.1; }
+    else if (f.blocking) { sx = 1.18; sy = .78; }
+    else if (f.crouching) { sx = 1.15; sy = .8; }
+    else if (f.attack) {
+      const p = f.attack.t / attackDef(f).dur;
+      const stretch = Math.sin(Math.min(1, p) * Math.PI);
+      sx = 1 + stretch * .2; sy = 1 - stretch * .08;
+      rot = f.facing * (f.attack.type.startsWith("air") ? .3 : -.12) * stretch;
+    }
+    else if (f.landSquashT > 0) { sx = 1.3; sy = .68; }
+    else if (falling) { sx = 1.16; sy = .84; rot = f.facing * .16; }
+    else if (!grounded) { sx = .88; sy = 1.16; rot = clamp(f.vx / 1800, -.26, .26); }
+    else if (Math.abs(f.vx) > 35) {
+      const stomp = Math.sin(f.walkT * 13);
+      rot = f.facing * .09 + stomp * .06;
+      sx = 1.04 + Math.abs(stomp) * .06; sy = .97 - Math.abs(stomp) * .05;
+      bob = Math.abs(stomp) * -11;
+    }
+    else {
+      const flex = Math.sin(t * 4.4 + (f.isPlayer ? 0 : 1.5));
+      sx = 1.03 + flex * .035; sy = 1 + flex * .02; rot = flex * .03;
+    }
+    if (over && winner === f) bob = -Math.abs(Math.sin(t * 7)) * 30;
   } else {
-    if (f.transformT > 0) { const p = 1 - f.transformT / .55; sx = sy = .8 + p * .35; rot = Math.sin(p * Math.PI) * .1; }
-    else if (f.hurtT > 0) rot = Math.sin(t * 30) * .16;
-    else if (f.attack) rot = f.facing * (f.attack.type === "light" ? -.08 : .1);
-    else if (!grounded) rot = clamp(f.vx / 2200, -.22, .22);
-    else if (Math.abs(f.vx) > 35) bob = Math.abs(Math.sin(f.walkT * 15)) * -7;
-    else { sy = 1 + Math.sin(t * 2.8 + (f.isPlayer ? 1 : 0)) * .025; sx = 2 - sy; }
+    if (f.knockdownT > 0) { rot = f.facing * 1.32; sx = 1.05; sy = .9; bob = -14; }
+    else if (f.hurtT > 0) rot = Math.sin(t * 30) * .18;
+    else if (f.attack) {
+      const p = f.attack.t / attackDef(f).dur;
+      const stretch = Math.sin(Math.min(1, p) * Math.PI);
+      rot = f.facing * (f.attack.type === "airHeavy" ? .34 : f.attack.type === "airLight" ? -.2 : f.attack.type === "light" ? -.1 : .12) * stretch;
+      sx = 1 + stretch * .08; sy = 1 - stretch * .05;
+    }
+    else if (f.landSquashT > 0) { sx = 1.28; sy = .68; }
+    else if (falling) { sx = 1.14; sy = .86; rot = f.facing * .18; }
+    else if (!grounded) { sx = .9; sy = 1.12; rot = clamp(f.vx / 2000, -.24, .24); }
+    else if (Math.abs(f.vx) > 35) {
+      rot = f.facing * .06 + Math.sin(f.walkT * 15) * .05;
+      bob = Math.abs(Math.sin(f.walkT * 15)) * -8;
+    }
+    else { sy = 1 + Math.sin(t * 2.8 + (f.isPlayer ? 1 : 0)) * .03; sx = 2 - sy; }
     if (over && winner === f) bob = -Math.abs(Math.sin(t * 7)) * 26;
   }
 
@@ -699,6 +815,36 @@ function drawFighter(f, t) {
       ctx.beginPath(); ctx.arc(38, 0, def.range * .72, -.75, .75); ctx.stroke();
       ctx.restore();
     }
+  }
+  if (f.blocking) {
+    ctx.save();
+    ctx.translate(f.x + f.facing * 58, f.y - 82);
+    ctx.fillStyle = "rgba(120,220,255,.28)";
+    ctx.strokeStyle = "rgba(160,235,255,.9)"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.ellipse(0, 0, 30, 74, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  if (f.knockdownT > 0) {
+    ctx.save();
+    ctx.fillStyle = "#ffd166"; ctx.font = "900 19px system-ui"; ctx.textAlign = "center";
+    for (let i = 0; i < 3; i++) {
+      const a = t * 4.5 + i * Math.PI * 2 / 3;
+      ctx.fillText("★", f.x + f.facing * 66 + Math.cos(a) * 26, f.y - 42 + Math.sin(a) * 10);
+    }
+    ctx.restore();
+  }
+  if (f.transformT > 0) {
+    const p = 1 - f.transformT / .55;
+    ctx.save();
+    ctx.translate(f.x, f.y - 105);
+    for (let i = 0; i < 3; i++) {
+      const rp = clamp(p * 1.3 - i * .16, 0, 1);
+      if (rp <= 0) continue;
+      ctx.strokeStyle = "rgba(255,183,3," + (0.85 * (1 - rp * .55)) + ")";
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.ellipse(0, 0, 42 + rp * 96, 30 + rp * 74, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
   }
   if (f.spinT > 0) {
     ctx.save();
@@ -857,7 +1003,7 @@ requestAnimationFrame(frame);
 // Small hook for automated acceptance checks.
 window.__paws = {
   start: startMatch, backToMenu,
-  get state() { return { mode, over, timer, fighters: fighters.map(f => ({ char: f.char, x: f.x, y: f.y, hp: f.hp, energy: f.energy, facing: f.facing, spinT: f.spinT, buffT: f.buffT })) }; },
+  get state() { return { mode, over, timer, fighters: fighters.map(f => ({ char: f.char, x: f.x, y: f.y, hp: f.hp, energy: f.energy, facing: f.facing, spinT: f.spinT, buffT: f.buffT, combo: f.combo, knockdownT: f.knockdownT, invulnT: f.invulnT, recoverT: f.recoverT, airAttackUsed: f.airAttackUsed, attack: f.attack ? f.attack.type : null })) }; },
   setEnergy(i, v) { if (fighters[i]) fighters[i].energy = v; },
   setHp(i, v) { if (fighters[i]) fighters[i].hp = v; },
   teleport(i, x) { if (fighters[i]) fighters[i].x = x; }

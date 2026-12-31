@@ -31,8 +31,8 @@ python3 -m http.server 8080
 | A / D | Di chuyển |
 | W | Nhảy |
 | S | Cúi |
-| J | Đánh thường (chiêu riêng từng nhân vật) |
-| K | Đánh mạnh (chiêu riêng từng nhân vật) |
+| J | Đánh thường (chiêu riêng từng nhân vật); trên không là chiêu đánh trên không |
+| K | Đánh mạnh (chiêu riêng từng nhân vật); trên không là chiêu lao xuống |
 | L | Đỡ đòn |
 | U | Tuyệt chiêu — chỉ khi thanh năng lượng đầy |
 | P / Esc | Tạm dừng |
@@ -47,6 +47,17 @@ Trên màn hình cảm ứng có nút bấm trực tiếp trên sân đấu.
 - **Shiba**: giữ nguyên thiết kế meme. Đánh thường vung gậy tầm rộng, đánh mạnh bổ gậy hất đối thủ nảy sàn, tuyệt chiêu đủ năng lượng biến hình thành Shiba cơ bắp trong vài giây với tầm đánh rộng và mạnh hơn, hết giờ xẹp lại.
 
 Mọi nhân vật đều **flip horizontal** để luôn quay mặt về phía đối thủ — áp dụng cho hình, hướng tấn công, vệt hiệu ứng và hitbox. Mọi nhân vật cũng có **viền trắng kiểu sticker** bao quanh hình, vừa tạo phong cách sticker vừa nuốt phần viền trắng dư không đều của ảnh meme tách nền (như Cheems) thành một đường viền sạch, đồng nhất.
+
+## Cơ chế chống spam và ngã
+
+Spam một chiêu không khóa chết được đối thủ:
+
+- Mỗi chiêu có **thời gian hồi** sau khi vung, không nối chiêu tức thì.
+- Đòn nối tiếp trong cùng một chuỗi **giảm dần sát thương và thời gian choáng**, đồng thời **hất đối thủ xa hơn** và **đẩy người đánh lùi lại**, nên khoảng trống mở ra để đối thủ đỡ, nhảy hoặc phản đòn. Đỡ đòn chỉ mất 1 máu và đẩy người đánh lùi mạnh hơn.
+- Ăn đòn mạnh hoặc chuỗi dài rồi rơi chạm sàn thì **ngã**: nằm bất tử, sao quay quanh đầu, nhấn A/D để lăn chọn chỗ dậy, dậy xong còn bất tử ngắn. Đánh vào người đang ngã không gây sát thương.
+- Trên không mỗi lượt nhảy đánh được **một lần** (J nhẹ, K lao xuống), chạm sàn mới đánh tiếp được.
+
+Mọi trạng thái đều có tư thế riêng: đứng thở, đi lắc lư/dậm chân, nhảy kéo dài, rơi ép bẹp, chạm sàn nhún, cúi, đỡ có khiên, bị đánh xoắn người, ngã nằm, thắng nhảy mừng. Cheems biến hình thành dạng cơ bắp thì đổi hẳn bộ tư thế: đứng gồng cơ, đi dậm chân, đỡ ép bẹp, đấm lao người — không phải cùng một món đồ chơi phóng to.
 
 ## Lớp cảnh và background
 
