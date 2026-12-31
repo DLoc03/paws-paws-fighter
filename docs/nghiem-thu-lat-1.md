@@ -18,4 +18,7 @@ Cách mở: mở `index.html` trực tiếp, hoặc `python -m http.server 8080`
 | 12 | Đánh máy đến hết máu hoặc hết giờ | Hiện K.O./HẾT GIỜ, người thắng nhảy mừng, có nút Đánh lại và Về menu. |
 | 13 | P, R, M | P tạm dừng/tiếp tục, R đánh lại trận, M tắt/bật tiếng. |
 
-Chưa có trong lát này (đúng phạm vi): 2P online, nhân vật ẩn Bạc Xỉu, nhân vật thứ ba, tiếng OIA thật (đang là tiếng tổng hợp tạm).
+| 14 | Nhìn sàn đấu | Bệ gỗ phối cảnh viền vàng, huy hiệu dấu chân giữa sàn, mặt trước PAWS PAWS ARENA, hai cột cờ góc sau; chân nhân vật chạm mặt sàn, bóng đổ nằm trên sàn. |
+| 15 | Đặt file `background.png` (1920×1080) cạnh `index.html` rồi tải lại trang | Ảnh thành lớp sau cùng phủ kín sân; sàn đấu, nhân vật và thanh máu vẫn nằm phía trước, không bị ảnh che. Bỏ file đi thì quay về nền trời tạm. |
+
+Chưa có trong lát này (đúng phạm vi): 2P online, nhân vật ẩn Bạc Xỉu, nhân vật thứ ba, tiếng OIA thật (đang là tiếng tổng hợp tạm), background chính thức (tự kiếm và đặt file như mục 15).

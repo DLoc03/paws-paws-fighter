@@ -48,6 +48,14 @@ Trên màn hình cảm ứng có nút bấm trực tiếp trên sân đấu.
 
 Mọi nhân vật đều **flip horizontal** để luôn quay mặt về phía đối thủ — áp dụng cho hình, hướng tấn công, vệt hiệu ứng và hitbox.
 
+## Lớp cảnh và background
+
+Cảnh vẽ theo lớp từ sau ra trước:
+
+1. **Background (lớp sau cùng)**: đặt file tên `background.png` (hoặc `background.jpg` / `background.webp`) ngay cạnh `index.html`, khuyến nghị 1920×1080. Game tự cắt phủ kín sân (cover) và vẽ sau mọi thứ. Chưa có file thì game dùng nền trời tạm.
+2. **Sàn đấu**: bệ gỗ phối cảnh có viền vàng, huy hiệu dấu chân ở giữa, mặt trước ghi PAWS PAWS ARENA và hai cột cờ ở góc sau. Nhân vật đứng trên mặt sàn này.
+3. Nhân vật, hiệu ứng, thanh máu/năng lượng.
+
 ## Ghi chú kỹ thuật
 
 - Mô phỏng cố định 60 Hz (`src/game.js`) để lõi này dùng lại được cho 2P online authoritative sau này.

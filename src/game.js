@@ -403,7 +403,30 @@ function step(dt) {
   shake = Math.max(0, shake - dt * 26);
 }
 
-function drawBackground(t) {
+/* Scene layers, back to front:
+   1. Background (rearmost) — drop a file named background.png / .jpg / .webp
+      next to index.html (1920x1080 recommended) and it is cover-cropped
+      behind everything. Until then a placeholder sky is drawn.
+   2. Arena floor — the designed fighting platform.
+   3. Fighters, effects, HUD. */
+const backgroundImage = new Image();
+let backgroundReady = false;
+(function loadBackground(candidates) {
+  if (!candidates.length) return;
+  const img = new Image();
+  img.onload = () => { backgroundImage.src = img.src; backgroundReady = true; };
+  img.onerror = () => loadBackground(candidates.slice(1));
+  img.src = candidates[0];
+})(["background.png", "background.jpg", "background.webp"]);
+
+function drawBackgroundLayer(t) {
+  if (backgroundReady && backgroundImage.naturalWidth) {
+    const scale = Math.max(W / backgroundImage.naturalWidth, H / backgroundImage.naturalHeight);
+    const w = backgroundImage.naturalWidth * scale, h = backgroundImage.naturalHeight * scale;
+    ctx.drawImage(backgroundImage, (W - w) / 2, (H - h) / 2, w, h);
+    return;
+  }
+  // Placeholder background until a real one is supplied.
   const sky = ctx.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, "#7ec8e3"); sky.addColorStop(.55, "#cdeffd"); sky.addColorStop(1, "#ffe9bd");
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
@@ -421,20 +444,123 @@ function drawBackground(t) {
   ctx.beginPath(); ctx.ellipse(120, GROUND + 8, 330, 92, 0, Math.PI, Math.PI * 2); ctx.fill();
   ctx.fillStyle = "#76b97e";
   ctx.beginPath(); ctx.ellipse(850, GROUND + 10, 360, 104, 0, Math.PI, Math.PI * 2); ctx.fill();
-  // Crowd dots
   for (let i = 0; i < 46; i++) {
     const x = 18 + i * 20.5, y = 392 + (i % 3) * 17 + Math.abs(Math.sin(t * 3 + i)) * -5;
     ctx.fillStyle = ["#e76f51", "#2a9d8f", "#e9c46a", "#7b5ea7"][i % 4];
     ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
   }
-  // Arena floor
-  ctx.fillStyle = "#b56545"; ctx.fillRect(0, GROUND, W, H - GROUND);
-  ctx.fillStyle = "#cd7f52"; ctx.fillRect(0, GROUND, W, 12);
-  ctx.strokeStyle = "rgba(90,45,25,.35)"; ctx.lineWidth = 2;
-  for (let x = 0; x <= W; x += 80) { ctx.beginPath(); ctx.moveTo(x, GROUND); ctx.lineTo(x - 26, H); ctx.stroke(); }
-  ctx.fillStyle = "rgba(43,28,77,.9)";
-  ctx.font = "900 25px system-ui"; ctx.textAlign = "center";
-  ctx.fillText("★ PAWS PAWS ARENA ★", W / 2, GROUND + 48);
+}
+
+function pawPrint(x, y, s, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.ellipse(x, y, 17 * s, 13 * s, 0, 0, Math.PI * 2); ctx.fill();
+  for (const [dx, dy, r] of [[-19, -11, 6.5], [-7, -17, 7], [7, -17, 7], [19, -11, 6.5]]) {
+    ctx.beginPath(); ctx.ellipse(x + dx * s, y + dy * s, r * s, r * 1.25 * s, 0, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function drawArenaFloor(t) {
+  const backY = GROUND - 16, frontY = GROUND + 22;
+  const backL = 74, backR = W - 74, frontL = 30, frontR = W - 30;
+
+  // Soft shadow the platform casts on whatever background is behind it.
+  ctx.fillStyle = "rgba(30,18,50,.28)";
+  ctx.beginPath(); ctx.ellipse(W / 2, frontY + 30, 470, 26, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Top surface: perspective wooden deck the fighters stand on.
+  const deck = ctx.createLinearGradient(0, backY, 0, frontY);
+  deck.addColorStop(0, "#d99a5b"); deck.addColorStop(1, "#b97a42");
+  ctx.fillStyle = deck;
+  ctx.beginPath();
+  ctx.moveTo(backL, backY); ctx.lineTo(backR, backY);
+  ctx.lineTo(frontR, frontY); ctx.lineTo(frontL, frontY);
+  ctx.closePath(); ctx.fill();
+
+  ctx.save();
+  ctx.clip();
+  // Planks running front-to-back, converging with perspective.
+  for (let i = 0; i <= 14; i++) {
+    const p = i / 14;
+    const bx = backL + (backR - backL) * p;
+    const fx = frontL + (frontR - frontL) * p;
+    if (i % 2 === 0) {
+      const p2 = (i + 1) / 14;
+      ctx.fillStyle = "rgba(255,235,200,.10)";
+      ctx.beginPath();
+      ctx.moveTo(bx, backY); ctx.lineTo(backL + (backR - backL) * p2, backY);
+      ctx.lineTo(frontL + (frontR - frontL) * p2, frontY); ctx.lineTo(fx, frontY);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.strokeStyle = "rgba(101,58,28,.55)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(bx, backY); ctx.lineTo(fx, frontY); ctx.stroke();
+  }
+  // Cross seams + scuffs from many meme battles.
+  ctx.strokeStyle = "rgba(101,58,28,.35)";
+  for (const p of [.3, .62]) {
+    const y = backY + (frontY - backY) * p;
+    const l = backL + (frontL - backL) * p, r = backR + (frontR - backR) * p;
+    ctx.beginPath(); ctx.moveTo(l, y); ctx.lineTo(r, y); ctx.stroke();
+  }
+  ctx.strokeStyle = "rgba(80,45,20,.28)"; ctx.lineWidth = 3; ctx.lineCap = "round";
+  for (const [x, y, len, ang] of [[210, 468, 44, .12], [700, 472, 58, -.08], [420, 478, 36, .2], [585, 460, 30, -.16]]) {
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len * Math.cos(ang), y + len * Math.sin(ang) * .3); ctx.stroke();
+  }
+  // Painted centre emblem: ring + paw, squashed by perspective.
+  ctx.strokeStyle = "rgba(255,247,232,.75)"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.ellipse(W / 2, (backY + frontY) / 2 + 2, 118, 17, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.save();
+  ctx.translate(W / 2, (backY + frontY) / 2 + 4); ctx.scale(1, .34);
+  pawPrint(0, 0, 1.15, "rgba(255,247,232,.8)");
+  ctx.restore();
+  // Centre line the fighters cross when they swap sides.
+  ctx.strokeStyle = "rgba(255,209,102,.65)"; ctx.lineWidth = 3; ctx.setLineDash([7, 7]);
+  ctx.beginPath(); ctx.moveTo(W / 2, backY + 2); ctx.lineTo(W / 2, frontY - 2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // Golden trim around the deck edge.
+  ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 4; ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(backL, backY); ctx.lineTo(backR, backY);
+  ctx.lineTo(frontR, frontY); ctx.lineTo(frontL, frontY);
+  ctx.closePath(); ctx.stroke();
+  ctx.strokeStyle = "rgba(90,50,20,.8)"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(frontL, frontY + 3); ctx.lineTo(frontR, frontY + 3); ctx.stroke();
+
+  // Front apron of the platform.
+  const apron = ctx.createLinearGradient(0, frontY, 0, H);
+  apron.addColorStop(0, "#7c4a2d"); apron.addColorStop(1, "#5b341e");
+  ctx.fillStyle = apron;
+  ctx.beginPath();
+  ctx.moveTo(frontL, frontY); ctx.lineTo(frontR, frontY);
+  ctx.lineTo(frontR - 14, H); ctx.lineTo(frontL + 14, H);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(40,22,10,.5)"; ctx.lineWidth = 2;
+  for (let i = 1; i < 10; i++) {
+    const x = frontL + (frontR - frontL) * i / 10;
+    ctx.beginPath(); ctx.moveTo(x, frontY + 4); ctx.lineTo(x - 6, H); ctx.stroke();
+  }
+  pawPrint(120, frontY + 30, .8, "rgba(255,209,102,.85)");
+  pawPrint(W - 120, frontY + 30, .8, "rgba(255,209,102,.85)");
+  ctx.fillStyle = "#ffe9bd";
+  ctx.font = "900 26px system-ui"; ctx.textAlign = "center";
+  ctx.fillText("★ PAWS PAWS ARENA ★", W / 2, frontY + 40);
+
+  // Corner posts with little flags, planted on the back corners of the deck.
+  for (const [x, dir, color] of [[backL + 6, 1, "#e76f51"], [backR - 6, -1, "#2a9d8f"]]) {
+    ctx.strokeStyle = "#6b4226"; ctx.lineWidth = 7; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(x, backY + 4); ctx.lineTo(x, backY - 86); ctx.stroke();
+    ctx.fillStyle = "#ffd166";
+    ctx.beginPath(); ctx.arc(x, backY - 90, 7, 0, Math.PI * 2); ctx.fill();
+    const wave = Math.sin(t * 5 + x) * 5;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, backY - 84);
+    ctx.quadraticCurveTo(x + dir * 30, backY - 90 + wave, x + dir * 56, backY - 78 + wave);
+    ctx.quadraticCurveTo(x + dir * 30, backY - 68 + wave, x, backY - 60);
+    ctx.closePath(); ctx.fill();
+    pawPrint(x + dir * 24, backY - 73 + wave * .6, .42, "rgba(255,247,232,.95)");
+  }
 }
 
 function spriteFor(f) {
@@ -538,35 +664,41 @@ function drawBar(x, y, w, value, color, flip) {
   ctx.fillStyle = color;
   ctx.fillRect(flip ? x + w - vw : x, y, vw, 18);
 }
+// HUD text stays readable on any background the player drops in.
+function outlinedText(text, x, y, color) {
+  ctx.lineWidth = 4; ctx.strokeStyle = "rgba(28,18,58,.88)"; ctx.lineJoin = "round";
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color || "#fff7e8";
+  ctx.fillText(text, x, y);
+}
 function drawHUD(t) {
   if (fighters.length < 2) return;
   const [a, b] = fighters;
   ctx.textAlign = "left"; ctx.font = "900 19px system-ui";
-  ctx.fillStyle = "#2b1c4d";
-  ctx.fillText(CHARACTERS[a.char].name + " (BẠN)", 34, 34);
+  outlinedText(CHARACTERS[a.char].name + " (BẠN)", 34, 34);
   ctx.textAlign = "right";
-  ctx.fillText(CHARACTERS[b.char].name + (mode === "training" ? " (TẬP)" : " (MÁY)"), W - 34, 34);
+  outlinedText(CHARACTERS[b.char].name + (mode === "training" ? " (TẬP)" : " (MÁY)"), W - 34, 34);
   drawBar(34, 44, 360, a.hp, a.hp > 30 ? "#57cc5e" : "#ff5964", false);
   drawBar(W - 394, 44, 360, b.hp, b.hp > 30 ? "#57cc5e" : "#ff5964", true);
   drawBar(34, 72, 250, a.energy, a.energy >= 100 ? "#ffd166" : "#4cc9f0", false);
   drawBar(W - 284, 72, 250, b.energy, b.energy >= 100 ? "#ffd166" : "#4cc9f0", true);
-  ctx.font = "800 12px system-ui"; ctx.fillStyle = "#2b1c4d"; ctx.textAlign = "left";
-  ctx.fillText(a.energy >= 100 ? "⚡ U: TUYỆT CHIÊU SẴN SÀNG!" : "Năng lượng tuyệt chiêu", 34, 108);
+  ctx.font = "800 12px system-ui"; ctx.textAlign = "left";
+  outlinedText(a.energy >= 100 ? "⚡ U: TUYỆT CHIÊU SẴN SÀNG!" : "Năng lượng tuyệt chiêu", 34, 108, a.energy >= 100 ? "#ffd166" : "#fff7e8");
   ctx.textAlign = "right";
-  ctx.fillText(b.energy >= 100 ? "⚡ ĐỐI THỦ ĐẦY NĂNG LƯỢNG!" : "Năng lượng tuyệt chiêu", W - 34, 108);
+  outlinedText(b.energy >= 100 ? "⚡ ĐỐI THỦ ĐẦY NĂNG LƯỢNG!" : "Năng lượng tuyệt chiêu", W - 34, 108, b.energy >= 100 ? "#ffd166" : "#fff7e8");
   if (a.buffT > 0 || b.buffT > 0) {
     const f = a.buffT > 0 ? a : b;
     ctx.textAlign = f.isPlayer ? "left" : "right";
-    ctx.fillStyle = "#b5651d"; ctx.font = "900 14px system-ui";
-    ctx.fillText("💪 CƠ BẮP " + f.buffT.toFixed(1) + "s", f.isPlayer ? 34 : W - 34, 128);
+    ctx.font = "900 14px system-ui";
+    outlinedText("💪 CƠ BẮP " + f.buffT.toFixed(1) + "s", f.isPlayer ? 34 : W - 34, 128, "#ffd166");
   }
   ctx.textAlign = "center";
   ctx.fillStyle = "#2b1c4d";
   ctx.beginPath(); ctx.arc(W / 2, 58, 34, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = "#ffd166"; ctx.font = "900 27px system-ui";
   ctx.fillText(mode === "training" ? "∞" : String(Math.ceil(timer)), W / 2, 68);
-  ctx.fillStyle = "#2b1c4d"; ctx.font = "800 12px system-ui";
-  ctx.fillText(mode === "training" ? "LUYỆN TẬP" : mode === "cpu" ? "ĐÁNH MÁY · " + DIFFICULTY[difficulty].label : "", W / 2, 108);
+  ctx.font = "800 12px system-ui";
+  outlinedText(mode === "training" ? "LUYỆN TẬP" : mode === "cpu" ? "ĐÁNH MÁY · " + DIFFICULTY[difficulty].label : "", W / 2, 108);
   if (announceT > 0 && announce) {
     ctx.font = "900 52px system-ui";
     ctx.lineWidth = 9; ctx.strokeStyle = "rgba(43,28,77,.9)";
@@ -584,7 +716,8 @@ function drawHUD(t) {
 function draw(t) {
   ctx.save();
   if (shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
-  drawBackground(t);
+  drawBackgroundLayer(t);   // rearmost layer
+  drawArenaFloor(t);
   // Draw the fighter farther from the viewer first (simple depth by y).
   const sorted = [...fighters].sort((a, b) => a.y - b.y);
   for (const f of sorted) drawFighter(f, t);
