@@ -20,5 +20,6 @@ Cách mở: mở `index.html` trực tiếp, hoặc `python -m http.server 8080`
 
 | 14 | Nhìn sàn đấu | Bệ gỗ phối cảnh viền vàng, huy hiệu dấu chân giữa sàn, mặt trước PAWS PAWS ARENA, hai cột cờ góc sau; chân nhân vật chạm mặt sàn, bóng đổ nằm trên sàn. |
 | 15 | Đặt file `background.png` (1920×1080) cạnh `index.html` rồi tải lại trang | Ảnh thành lớp sau cùng phủ kín sân; sàn đấu, nhân vật và thanh máu vẫn nằm phía trước, không bị ảnh che. Bỏ file đi thì quay về nền trời tạm. |
+| 16 | Nhìn kỹ mép nhân vật, nhất là Cheems | Mọi nhân vật có viền trắng đều kiểu sticker bao quanh; không còn vệt trắng dư loang lổ tách rời khỏi hình, kể cả khi xoay vòng, biến hình hay lật mặt. |
 
 Chưa có trong lát này (đúng phạm vi): 2P online, nhân vật ẩn Bạc Xỉu, nhân vật thứ ba, tiếng OIA thật (đang là tiếng tổng hợp tạm), background chính thức (tự kiếm và đặt file như mục 15).

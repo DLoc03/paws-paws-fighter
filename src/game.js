@@ -8,8 +8,45 @@ const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
 const images = {};
+const stickerImages = {};
+
+/* Every character gets a deliberate white sticker outline. Besides the
+   sticker look, it swallows the uneven white fringe left on some meme
+   cutouts (Cheems) so the edge reads as one clean border. The outline is
+   baked once per sprite: white silhouette stamped in a ring around the
+   original, which is then drawn on top. */
+function makeSticker(img) {
+  const r = Math.max(7, Math.round(img.naturalHeight * 0.024));
+  const pad = r + 2;
+  const silhouette = document.createElement("canvas");
+  silhouette.width = img.naturalWidth; silhouette.height = img.naturalHeight;
+  const sctx = silhouette.getContext("2d");
+  sctx.drawImage(img, 0, 0);
+  sctx.globalCompositeOperation = "source-in";
+  sctx.fillStyle = "#ffffff";
+  sctx.fillRect(0, 0, silhouette.width, silhouette.height);
+
+  const out = document.createElement("canvas");
+  out.width = img.naturalWidth + pad * 2;
+  out.height = img.naturalHeight + pad * 2;
+  const octx = out.getContext("2d");
+  for (const ring of [r, r * 0.62, r * 0.3]) {
+    const steps = 24;
+    for (let i = 0; i < steps; i++) {
+      const a = i / steps * Math.PI * 2;
+      octx.drawImage(silhouette, pad + Math.cos(a) * ring, pad + Math.sin(a) * ring);
+    }
+  }
+  octx.drawImage(img, pad, pad);
+  // Display size of the original artwork inside the padded sticker canvas.
+  out.dataset.artW = img.naturalWidth;
+  out.dataset.artH = img.naturalHeight;
+  return out;
+}
+
 for (const [name, src] of Object.entries(window.PAWS_ASSETS || {})) {
   const img = new Image();
+  img.onload = () => { stickerImages[name] = makeSticker(img); };
   img.src = src;
   images[name] = img;
 }
@@ -313,6 +350,20 @@ function updateFighter(f, foe, input, dt) {
     }
   }
 
+  if (f.transformT > 0) {
+    // Expanding rings while Shiba transforms (drawn, not baked into sprite).
+    const p = 1 - f.transformT / .55;
+    ctx.save();
+    ctx.translate(f.x, f.y - 105);
+    for (let i = 0; i < 3; i++) {
+      const rp = clamp(p * 1.3 - i * .16, 0, 1);
+      if (rp <= 0) continue;
+      ctx.strokeStyle = "rgba(255,183,3," + (0.85 * (1 - rp * .55)) + ")";
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.ellipse(0, 0, 42 + rp * 96, 30 + rp * 74, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
   if (f.spinT > 0) {
     f.spinT -= dt;
     f.spinAngle += dt * 19;
@@ -564,7 +615,7 @@ function drawArenaFloor(t) {
 }
 
 function spriteFor(f) {
-  if (f.char === "oia") return { img: images.oia, native: 1 };
+  if (f.char === "oia") return { img: stickerImages.oia || images.oia, native: 1 };
   const buff = f.buffT > 0;
   let name = "shibaIdle";
   if (f.transformT > 0) name = "shibaTransform";
@@ -575,7 +626,7 @@ function spriteFor(f) {
   else if (f.y < GROUND - 4) name = buff ? "shibaTransform" : "shibaJump";
   else if (Math.abs(f.vx) > 35) name = buff ? "shibaTransform" : "shibaForward";
   else if (buff) name = "shibaTransform";
-  return { img: images[name], native: buff || f.transformT > 0 ? 1 : -1 };
+  return { img: stickerImages[name] || images[name], native: buff || f.transformT > 0 ? 1 : -1 };
 }
 
 function drawFighter(f, t) {
@@ -587,7 +638,7 @@ function drawFighter(f, t) {
   ctx.beginPath(); ctx.ellipse(f.x, GROUND + 12, 66 * (1 - airH * .4), 13, 0, 0, Math.PI * 2); ctx.fill();
 
   const { img, native } = spriteFor(f);
-  if (!img || !img.complete || !img.naturalWidth) return;
+  if (!img || (img.complete === false) || !(img.naturalWidth || img.width)) return;
   let h = buff ? 238 : cfg.height;
   let sx = 1, sy = 1, rot = 0, bob = 0;
   const grounded = f.y >= GROUND - 1;
@@ -618,12 +669,22 @@ function drawFighter(f, t) {
     if (over && winner === f) bob = -Math.abs(Math.sin(t * 7)) * 26;
   }
 
-  const w = h * img.naturalWidth / img.naturalHeight;
+  // Sticker canvas is padded by the outline; scale so the artwork itself
+  // keeps height h and its feet stay on the floor line.
+  const artW = Number(img.dataset && img.dataset.artW) || img.naturalWidth || img.width;
+  const artH = Number(img.dataset && img.dataset.artH) || img.naturalHeight || img.height;
+  const scale = h / artH;
+  const w = (img.naturalWidth || img.width) * scale;
+  const totalH = (img.naturalHeight || img.height) * scale;
+  const padBottom = (totalH - h) / 2;
   ctx.save();
   ctx.translate(f.x, f.y + bob);
   ctx.rotate(rot);
   ctx.scale(f.facing * native * sx, sy);   // flip horizontal: image + attack side follow facing
-  ctx.drawImage(img, -w / 2, -h, w, h);
+  ctx.shadowColor = "rgba(30,18,50,.35)";
+  ctx.shadowBlur = 7;
+  ctx.shadowOffsetY = 4;
+  ctx.drawImage(img, -w / 2, -totalH + padBottom, w, totalH);
   ctx.restore();
 
   // Attack swoosh, mirrored with facing

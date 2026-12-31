@@ -46,7 +46,7 @@ Trên màn hình cảm ứng có nút bấm trực tiếp trên sân đấu.
 - **Mèo OIA**: giữ nguyên ảnh gốc tách nền, chuyển động bằng biến dạng ép bẹp / kéo dài / nghiêng / xoắn / xoay. Đánh thường là tát mèo, đánh mạnh là húc đầu, tuyệt chiêu đủ năng lượng là xoay vòng lăn về phía đối thủ kèm tiếng kêu "OIA" liên tục (âm thanh tổng hợp tạm thời), hết xoay thì chóng mặt một nhịp.
 - **Shiba**: giữ nguyên thiết kế meme. Đánh thường vung gậy tầm rộng, đánh mạnh bổ gậy hất đối thủ nảy sàn, tuyệt chiêu đủ năng lượng biến hình thành Shiba cơ bắp trong vài giây với tầm đánh rộng và mạnh hơn, hết giờ xẹp lại.
 
-Mọi nhân vật đều **flip horizontal** để luôn quay mặt về phía đối thủ — áp dụng cho hình, hướng tấn công, vệt hiệu ứng và hitbox.
+Mọi nhân vật đều **flip horizontal** để luôn quay mặt về phía đối thủ — áp dụng cho hình, hướng tấn công, vệt hiệu ứng và hitbox. Mọi nhân vật cũng có **viền trắng kiểu sticker** bao quanh hình, vừa tạo phong cách sticker vừa nuốt phần viền trắng dư không đều của ảnh meme tách nền (như Cheems) thành một đường viền sạch, đồng nhất.
 
 ## Lớp cảnh và background
 
